@@ -1,0 +1,9 @@
+rules_version = '2';
+// PHASE 1 PLACEHOLDER: deny everything. Org-scoped upload rules arrive in Phase 3.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

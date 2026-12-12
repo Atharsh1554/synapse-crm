@@ -1,0 +1,43 @@
+{
+  "name": "synapse-backend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:emulator": "vitest run --config vitest.emulator.config.ts",
+    "test:emulator:exec": "firebase emulators:exec --only auth,firestore --project synapse-rules-test \"npm run test:emulator\""
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@langchain/core": "^1.5.4",
+    "@langchain/langgraph": "^1.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^8.7.6",
+    "firebase-admin": "^14.6.0",
+    "googleapis": "^191.0.0",
+    "helmet": "^9.0.0",
+    "openai": "^7.74.0",
+    "pg": "^8.13.0",
+    "rate-limit-redis": "^6.0.2",
+    "redis": "^6.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.10",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}

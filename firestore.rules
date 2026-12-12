@@ -1,0 +1,166 @@
+rules_version = '2';
+// SYNAPSE Multi-Tenant Firestore Security Rules
+// Default deny: any path not explicitly matched is rejected.
+// All mutations go through the backend Admin SDK, which enforces Zod validation,
+// RBAC, transactions, and audit logging.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function memberDoc(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid);
+    }
+
+    function isMember(orgId) {
+      return signedIn() && exists(memberDoc(orgId));
+    }
+
+    function roleIn(orgId, roles) {
+      return isMember(orgId) && get(memberDoc(orgId)).data.role in roles;
+    }
+
+    match /oauth_states/{id} {
+      allow read, write: if false;
+    }
+
+    // User profile: owner-read only, backend-written.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+
+      match /fcm_tokens/{id} {
+        allow read, write: if false;
+      }
+    }
+
+    // Organization root & subcollections
+    match /organizations/{orgId} {
+      allow read: if isMember(orgId);
+      allow write: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      // Core CRM collections: readable by org members, writable only via backend.
+      match /customers/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /leads/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /interactions/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /emails/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /invoices/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /payments/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /meetings/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      match /tasks/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      // Notifications: private to the target user within the org.
+      match /notifications/{id} {
+        allow read: if isMember(orgId) && resource.data.userId == request.auth.uid;
+        allow write: if false;
+      }
+
+      // AI conversations: private to owner of the conversation, or org owner/admin.
+      match /ai_conversations/{convId} {
+        allow read: if isMember(orgId) && (
+          resource.data.userId == request.auth.uid || roleIn(orgId, ['owner', 'admin'])
+        );
+        allow write: if false;
+
+        match /messages/{msgId} {
+          allow read: if isMember(orgId) && (
+            get(/databases/$(database)/documents/organizations/$(orgId)/ai_conversations/$(convId)).data.userId == request.auth.uid ||
+            roleIn(orgId, ['owner', 'admin'])
+          );
+          allow write: if false;
+        }
+      }
+
+      // Agent execution & approvals: manager+ only.
+      match /approvals/{id} {
+        allow read: if roleIn(orgId, ['owner', 'admin', 'manager']);
+        allow write: if false;
+      }
+
+      match /agent_runs/{id} {
+        allow read: if roleIn(orgId, ['owner', 'admin', 'manager']);
+        allow write: if false;
+      }
+
+      match /agent_actions/{id} {
+        allow read: if roleIn(orgId, ['owner', 'admin', 'manager']);
+        allow write: if false;
+      }
+
+      match /automation_rules/{id} {
+        allow read: if roleIn(orgId, ['owner', 'admin', 'manager']);
+        allow write: if false;
+      }
+
+      match /daily_briefings/{id} {
+        allow read: if isMember(orgId);
+        allow write: if false;
+      }
+
+      // Audit logs: owner/admin only.
+      match /audit_logs/{id} {
+        allow read: if roleIn(orgId, ['owner', 'admin']);
+        allow write: if false;
+      }
+
+      // Integrations & OAuth tokens: strictly server-only (never readable by clients).
+      match /integrations/{id} {
+        allow read, write: if false;
+      }
+      match /integrations/{id}/{sub=**} {
+        allow read, write: if false;
+      }
+
+      match /ai_usage/{id} {
+        allow read, write: if false;
+      }
+
+      match /ai_usage_daily/{id} {
+        allow read, write: if false;
+      }
+
+      match /ai_idempotency/{id} {
+        allow read, write: if false;
+      }
+    }
+  }
+}

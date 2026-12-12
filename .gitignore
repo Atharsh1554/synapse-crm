@@ -1,0 +1,29 @@
+# Dependencies & builds
+node_modules/
+dist/
+build/
+lib/
+coverage/
+.firebase/
+
+# Environment & secrets (never commit)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Firebase & GCP credentials
+.firebaserc
+!.firebaserc.example
+!.firebaserc.*.example
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+*secret*.json
+*.pem
+*.key
+*.p12
+*.pfx

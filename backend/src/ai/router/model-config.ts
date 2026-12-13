@@ -13,7 +13,8 @@ export interface TaskRouteSpec {
   fallback: { provider: AiProviderName; model: string } | null;
 }
 
-const geminiDefault = process.env.AI_PRIMARY_GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const rawGeminiEnv = process.env.AI_PRIMARY_GEMINI_MODEL?.trim();
+const geminiDefault = !rawGeminiEnv || rawGeminiEnv === 'gemini-2.5-flash' ? 'gemini-3.5-flash-lite' : rawGeminiEnv;
 const geminiBiFallback = process.env.FREE_TIER_MODE === 'true' ? geminiDefault : 'gemini-2.5-pro';
 const openaiDefault = process.env.AI_PRIMARY_OPENAI_MODEL || 'gpt-4o-mini';
 

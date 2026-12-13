@@ -1,4 +1,4 @@
-import type { Express } from 'express';
+import type { Express, Request, Response } from 'express';
 import { buildApp } from './bootstrap.js';
 
 let cachedAppPromise: Promise<Express> | null = null;
@@ -13,4 +13,9 @@ export function getVercelApp(): Promise<Express> {
       });
   }
   return cachedAppPromise;
+}
+
+export default async function handler(req: Request, res: Response) {
+  const app = await getVercelApp();
+  return app(req, res);
 }

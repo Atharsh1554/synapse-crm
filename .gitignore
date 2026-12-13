@@ -2,7 +2,8 @@
 node_modules/
 dist/
 build/
-lib/
+/lib/
+functions/lib/
 coverage/
 .firebase/
 

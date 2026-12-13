@@ -234,4 +234,118 @@ describe('AI APIs end-to-end (Auth + Firestore emulators, mocked AI provider)', 
     await request(limitedApp).post('/api/ai/chat').set(hdr(empATok)).send({ prompt: 'msg 2' }).expect(201);
     await request(limitedApp).post('/api/ai/chat').set(hdr(empATok)).set('x-forwarded-for', '1.2.3.4').send({ prompt: 'msg 3' }).expect(429);
   });
+
+  it('paginates AI conversations in descending createdAt order', async () => {
+    const page1 = await request(app).get('/api/ai/conversations?limit=1').set(hdr(empATok)).expect(200);
+    expect(page1.body.data.items).toHaveLength(1);
+    expect(page1.body.data.nextCursor).toBeTruthy();
+
+    const page2 = await request(app)
+      .get(`/api/ai/conversations?limit=1&cursor=${encodeURIComponent(page1.body.data.nextCursor)}`)
+      .set(hdr(empATok))
+      .expect(200);
+    expect(page2.body.data.items).toHaveLength(1);
+    expect(page2.body.data.items[0].id).not.toBe(page1.body.data.items[0].id);
+    expect(new Date(page1.body.data.items[0].createdAt).getTime()).toBeGreaterThanOrEqual(
+      new Date(page2.body.data.items[0].createdAt).getTime(),
+    );
+  });
+
+  it('enforces Gemini-only free-tier mode, daily request quota, concurrent quota, and upstream 429 handling', async () => {
+    const db = adminDb();
+    let simulateUpstream429 = false;
+    const freeRegistry = new ProviderRegistry();
+    const geminiOnly: AiProvider = {
+      name: 'gemini',
+      capabilities: { structuredOutput: true, streaming: false },
+      isConfigured: () => true,
+      async generateText() {
+        throw new Error('unused');
+      },
+      async generateStructured<T>(req: AiStructuredRequest<T>) {
+        if (simulateUpstream429) {
+          throw new ProviderError('gemini', 'RESOURCE_EXHAUSTED', { retryable: false, statusCode: 429 });
+        }
+        const plan = {
+          intent: 'general_chat',
+          targetAgent: 'manager.agent',
+          requiresDataRetrieval: false,
+          requiresApprovalForExecution: false,
+          planSteps: ['Acknowledge request'],
+          reply: 'Handled by Gemini only.',
+        };
+        return {
+          provider: 'gemini' as const,
+          model: req.model,
+          content: JSON.stringify(plan),
+          parsed: req.schema.parse(plan),
+          usage: { inputTokens: 20, outputTokens: 10, totalTokens: 30 },
+          latencyMs: 5,
+          finishReason: 'stop',
+        };
+      },
+      async *streamText() {},
+    };
+    freeRegistry.register(geminiOnly);
+    // OpenAI intentionally not registered in FREE_TIER_MODE
+
+    const quotaUsage = new AiUsageService(new FirestoreUsageRepository(db), {
+      dailyOrgTokenLimit: 100_000,
+      dailyUserTokenLimit: 25_000,
+      dailyOrgCostLimitUsd: 1,
+      dailyOrgRequestLimit: 2,
+    });
+    const freeService = new AiService({
+      conversations: new FirestoreAiConversationRepository(db),
+      agentLogs: new FirestoreAgentLogRepository(db),
+      usage: quotaUsage,
+      router: new ModelRouter(freeRegistry, { maxRetries: 0 }),
+      registry: freeRegistry,
+      idempotency: new FirestoreAiIdempotencyRepository(db),
+    });
+
+    const freeApp = createApp({
+      verifier: new FirebaseTokenVerifier(),
+      repo: orgRepo,
+      directory: new FirebaseUserDirectory(),
+      aiService: freeService,
+      corsOrigins: [],
+      rateLimitPerMinute: 1000,
+    });
+
+    // Separate org so daily usage starts at 0 requests
+    const freeOrgId = (
+      await request(freeApp)
+        .post('/api/organizations')
+        .set('Authorization', `Bearer ${ownerTok}`)
+        .send({ name: 'Free Tier Quota Org' })
+        .expect(201)
+    ).body.organization.id as string;
+    const freeHdr = { Authorization: `Bearer ${ownerTok}`, 'x-org-id': freeOrgId };
+
+    // Confirm only Gemini is registered
+    const statusRes = await request(freeApp).get('/api/ai/status').set(freeHdr).expect(200);
+    expect(statusRes.body.data.configuredProviders).toEqual(['gemini']);
+    expect(statusRes.body.data.configuredProviders).not.toContain('openai');
+
+    // Request 1 succeeds via Gemini
+    const ok1 = await request(freeApp).post('/api/ai/chat').set(freeHdr).send({ prompt: 'Hello 1' }).expect(201);
+    expect(ok1.body.data.metadata.provider).toBe('gemini');
+
+    // Upstream Gemini 429 handled gracefully as HTTP 429 ai_quota_exceeded
+    simulateUpstream429 = true;
+    const up429 = await request(freeApp).post('/api/ai/chat').set(freeHdr).send({ prompt: 'Hit 429' }).expect(429);
+    expect(up429.body.error).toBe('ai_quota_exceeded');
+    simulateUpstream429 = false;
+
+    // Request 2 succeeds; then Request 3 & concurrent Request 4 hit dailyOrgRequestLimit=2
+    await request(freeApp).post('/api/ai/chat').set(freeHdr).send({ prompt: 'Hello 2' }).expect(201);
+    const [q3, q4] = await Promise.all([
+      request(freeApp).post('/api/ai/chat').set(freeHdr).send({ prompt: 'Over quota 3' }),
+      request(freeApp).post('/api/ai/chat').set(freeHdr).send({ prompt: 'Over quota 4' }),
+    ]);
+    expect(q3.status).toBe(429);
+    expect(q4.status).toBe(429);
+    expect(q3.body.error).toBe('ai_quota_exceeded');
+  });
 });

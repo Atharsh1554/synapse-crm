@@ -120,6 +120,29 @@ describe('firestore security rules (Phase 3)', () => {
     await assertFails(getDoc(doc(as('alice'), 'organizations/orgA/ai_idempotency/k1')));
   });
 
+  it('denies unauthenticated reads and writes across all collections', async () => {
+    const anon = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anon, 'users/alice')));
+    await assertFails(getDoc(doc(anon, 'organizations/orgA')));
+    await assertFails(getDoc(doc(anon, 'organizations/orgA/customers/c1')));
+    await assertFails(setDoc(doc(anon, 'organizations/orgA/customers/c_anon'), { name: 'Anon' }));
+    await assertFails(getDoc(doc(anon, 'organizations/orgA/integrations/gmail')));
+  });
+
+  it('denies client reads and writes on users/{uid}/fcm_tokens and notification_preferences', async () => {
+    await assertFails(getDoc(doc(as('alice'), 'users/alice/fcm_tokens/tok1')));
+    await assertFails(setDoc(doc(as('alice'), 'users/alice/fcm_tokens/tok1'), { token: 'fake' }));
+    await assertFails(getDoc(doc(as('alice'), 'users/alice/notification_preferences/default')));
+    await assertFails(setDoc(doc(as('alice'), 'users/alice/notification_preferences/default'), { pushEnabled: true }));
+  });
+
+  it('denies client writes on approvals and audit_logs even for owners/managers', async () => {
+    await assertFails(updateDoc(doc(as('alice'), 'organizations/orgA/approvals/app1'), { status: 'APPROVED' }));
+    await assertFails(setDoc(doc(as('dave'), 'organizations/orgA/approvals/app_fake'), { status: 'COMPLETED' }));
+    await assertFails(setDoc(doc(as('alice'), 'organizations/orgA/audit_logs/log_fake'), { action: 'tamper' }));
+    await assertFails(updateDoc(doc(as('alice'), 'organizations/orgA/audit_logs/log1'), { action: 'tamper' }));
+  });
+
   it('denies unlisted collections by default', async () => {
     await assertFails(getDoc(doc(as('alice'), 'organizations/orgA/unlisted/x1')));
   });

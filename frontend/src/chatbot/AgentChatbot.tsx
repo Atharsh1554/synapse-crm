@@ -48,7 +48,7 @@ export function AgentChatbot({ hidden = false, onOpenFullWorkspace, onOpenApprov
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-sm font-medium text-white shadow-lg hover:bg-indigo-500 transition"
+        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-500/30 hover:scale-105 transition-all"
       >
         <Bot className="h-4 w-4" />
         Synapse AI
@@ -128,9 +128,27 @@ export function AgentChatbot({ hidden = false, onOpenFullWorkspace, onOpenApprov
         )}
 
         {messages.length === 0 && !isUnconfigured && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Ask SYNAPSE to check overdue invoices, summarize emails, find meeting slots, or generate a BI report.
-          </p>
+          <div className="space-y-2.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Ask SYNAPSE (Free Gemini Agent) to analyze your business, summarize emails, check invoices, or schedule meetings:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Give me a quick business summary',
+                'Which invoices are overdue?',
+                'Show my top leads to follow up',
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void submitPrompt(prompt)}
+                  className="rounded-lg border border-violet-500/25 bg-violet-500/10 px-2.5 py-1 text-[11px] font-medium text-violet-700 hover:bg-violet-500/20 dark:text-violet-300 transition text-left"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {messages.map((msg, idx) => (
@@ -169,7 +187,7 @@ export function AgentChatbot({ hidden = false, onOpenFullWorkspace, onOpenApprov
         <button
           type="submit"
           disabled={sending || isUnconfigured || !input.trim()}
-          className="rounded-lg bg-indigo-600 p-2 text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 p-2 text-white hover:opacity-90 disabled:opacity-50 transition"
         >
           <Send className="h-4 w-4" />
         </button>

@@ -99,6 +99,29 @@ describe('Phase 14 Staging Security Blockers', () => {
       .set('X-Firebase-AppCheck', 'valid-appcheck')
       .expect(200);
     expect(ok.body.user.uid).toBe('u1');
+
+    // Valid App Check token + invalid Firebase ID token is still rejected with 401
+    await request(app)
+      .get('/api/me')
+      .set('Authorization', 'Bearer invalid-id-token')
+      .set('X-Firebase-AppCheck', 'valid-appcheck')
+      .expect(401);
+  });
+
+  it('returns 503 on /ready when Firestore or Redis readiness check fails', async () => {
+    const app = createApp({
+      verifier: mockVerifier,
+      repo: mockOrgRepo,
+      directory: mockDirectory,
+      corsOrigins: [],
+      readinessCheck: async () => {
+        throw new Error('Could not load the default credentials');
+      },
+    });
+
+    await request(app).get('/health').expect(200);
+    const ready = await request(app).get('/ready').expect(503);
+    expect(ready.body.status).toBe('not_ready');
   });
 
   it('shares rate-limit counters across multiple app instances via RedisStore', async () => {

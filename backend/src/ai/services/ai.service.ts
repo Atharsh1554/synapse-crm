@@ -8,7 +8,7 @@ import { buildManagerGraph } from '../orchestration/graph.js';
 import { AiServiceUnavailableError, type ModelRouter } from '../router/model-router.js';
 import type { ProviderRegistry } from '../router/provider-registry.js';
 import { redactSensitiveText } from '../schemas/ai-io.schema.js';
-import type { AiUsageService } from '../usage/usage.service.js';
+import { AiQuotaExceededError, type AiUsageService } from '../usage/usage.service.js';
 
 export interface AiServiceDeps {
   conversations: AiConversationRepository;
@@ -150,6 +150,9 @@ export class AiService {
           latencyMs: result.latencyMs,
           status: 'failed',
         });
+      }
+      if (result.error && /rate limit|quota exceeded/i.test(result.error)) {
+        throw new AiQuotaExceededError(result.error);
       }
       throw new AiServiceUnavailableError(result.error ?? 'AI provider failed to generate a valid response');
     }

@@ -275,4 +275,40 @@ describe('Providers, Router, and Security', () => {
     const service = new AiUsageService(failingRepo);
     await expect(service.checkLimits('org1', 'u1')).rejects.toThrow('Firestore unavailable');
   });
+
+  it('enforces dailyOrgRequestLimit for free-tier quota protection', async () => {
+    const repo: UsageRepository = {
+      async record() {},
+      async getDailySummary() {
+        return { date: '2026-12-12', orgTokens: 1000, orgCostUsd: 0.01, requestCount: 200, userTokens: 500 };
+      },
+    };
+    const service = new AiUsageService(repo, {
+      dailyOrgTokenLimit: 100_000,
+      dailyUserTokenLimit: 25_000,
+      dailyOrgCostLimitUsd: 1,
+      dailyOrgRequestLimit: 200,
+    });
+    await expect(service.checkLimits('org1', 'u1')).rejects.toBeInstanceOf(AiQuotaExceededError);
+  });
+
+  it('maps upstream 429 provider quota errors cleanly to HTTP 429 ai_quota_exceeded', async () => {
+    const reg = new ProviderRegistry();
+    reg.register(
+      makeMockProvider('gemini', {
+        async generateStructured() {
+          throw new ProviderError('gemini', 'RESOURCE_EXHAUSTED', { retryable: false, statusCode: 429 });
+        },
+      }),
+    );
+
+    const router = new ModelRouter(reg, { maxRetries: 0 });
+    await expect(
+      router.generateStructured({
+        taskType: 'general_chat',
+        messages: [{ role: 'user', content: 'hi' }],
+        schema: ManagerPlanSchema,
+      }),
+    ).rejects.toMatchObject({ status: 429, code: 'ai_quota_exceeded' });
+  });
 });

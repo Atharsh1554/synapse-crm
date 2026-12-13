@@ -14,6 +14,7 @@ export interface TaskRouteSpec {
 }
 
 const geminiDefault = process.env.AI_PRIMARY_GEMINI_MODEL || 'gemini-2.5-flash';
+const geminiBiFallback = process.env.FREE_TIER_MODE === 'true' ? geminiDefault : 'gemini-2.5-pro';
 const openaiDefault = process.env.AI_PRIMARY_OPENAI_MODEL || 'gpt-4o-mini';
 
 export const MODEL_CATALOG: Record<string, ModelSpec> = {
@@ -62,7 +63,7 @@ export const DEFAULT_TASK_ROUTING: Record<AiTaskType, TaskRouteSpec> = {
   },
   business_intelligence: {
     primary: { provider: 'openai', model: 'gpt-4o' },
-    fallback: { provider: 'gemini', model: 'gemini-2.5-pro' },
+    fallback: { provider: 'gemini', model: geminiBiFallback },
   },
   complex_planning: {
     primary: { provider: 'openai', model: openaiDefault },
@@ -75,6 +76,7 @@ export const AI_LIMITS = {
   maxTokensPerRequest: Number(process.env.AI_MAX_TOKENS_PER_REQUEST) || 2048,
   dailyOrgTokenLimit: Number(process.env.AI_DAILY_ORG_TOKEN_LIMIT) || 250_000,
   dailyUserTokenLimit: Number(process.env.AI_DAILY_USER_TOKEN_LIMIT) || 50_000,
+  dailyOrgRequestLimit: Number(process.env.AI_DAILY_ORG_REQUEST_LIMIT) || 200,
   dailyOrgCostLimitUsd: Number(process.env.AI_DAILY_ORG_COST_LIMIT_USD) || 10,
   maxRetries: 2,
   baseRetryDelayMs: 250,

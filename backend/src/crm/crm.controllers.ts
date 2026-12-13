@@ -235,7 +235,15 @@ export function createCrmControllers(service: CrmService) {
 
     // Notifications
     listNotifications: wrap(async (req, res) => {
-      const q = parse(paginationQuerySchema, req.query);
+      const q = parse(
+        paginationQuerySchema.extend({
+          unreadOnly: z
+            .enum(['true', 'false'])
+            .transform((v) => v === 'true')
+            .optional(),
+        }),
+        req.query,
+      );
       res.json({ data: await service.listMyNotifications(ctxFrom(req), q) });
     }),
     markNotificationRead: wrap(async (req, res) => {

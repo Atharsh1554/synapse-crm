@@ -35,6 +35,10 @@ service cloud.firestore {
       match /fcm_tokens/{id} {
         allow read, write: if false;
       }
+
+      match /notification_preferences/{id} {
+        allow read, write: if false;
+      }
     }
 
     // Organization root & subcollections

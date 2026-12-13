@@ -641,13 +641,17 @@ export class FirestoreNotificationRepository implements NotificationRepository {
   async listForUser(
     orgId: string,
     userId: string,
-    query?: PaginationQuery,
+    query?: PaginationQuery & { unreadOnly?: boolean },
   ): Promise<PaginatedResult<NotificationDoc>> {
     const validOrgId = parse(orgIdSchema, orgId);
     const validUserId = parse(docIdSchema, userId);
     const colRef = this.col(validOrgId);
+    let q = colRef.where('userId', '==', validUserId);
+    if (query?.unreadOnly) {
+      q = q.where('read', '==', false);
+    }
     return paginateQuery<NotificationDoc>(
-      colRef.where('userId', '==', validUserId).orderBy('createdAt', 'desc'),
+      q.orderBy('createdAt', 'desc'),
       colRef,
       validOrgId,
       query,

@@ -125,9 +125,13 @@ export interface TaskRepository extends CrudOrgRepository<TaskDoc, CreateTaskInp
   listFiltered(orgId: string, query?: TaskFilterQuery): Promise<PaginatedResult<TaskDoc>>;
 }
 
+export interface NotificationFilterQuery extends PaginationQuery {
+  unreadOnly?: boolean;
+}
+
 export interface NotificationRepository {
   create(orgId: string, actorUid: string, input: CreateNotificationInput): Promise<NotificationDoc>;
-  listForUser(orgId: string, userId: string, query?: PaginationQuery): Promise<PaginatedResult<NotificationDoc>>;
+  listForUser(orgId: string, userId: string, query?: NotificationFilterQuery): Promise<PaginatedResult<NotificationDoc>>;
   markRead(orgId: string, userId: string, notificationId: string): Promise<NotificationDoc>;
   markAllRead(orgId: string, userId: string): Promise<{ updatedCount: number }>;
 }

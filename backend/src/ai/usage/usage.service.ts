@@ -38,15 +38,24 @@ export interface UsageRepository {
 export class AiUsageService {
   constructor(
     private readonly repo: UsageRepository,
-    private readonly limits = {
+    private readonly limits: {
+      dailyOrgTokenLimit: number;
+      dailyUserTokenLimit: number;
+      dailyOrgCostLimitUsd: number;
+      dailyOrgRequestLimit?: number;
+    } = {
       dailyOrgTokenLimit: AI_LIMITS.dailyOrgTokenLimit,
       dailyUserTokenLimit: AI_LIMITS.dailyUserTokenLimit,
       dailyOrgCostLimitUsd: AI_LIMITS.dailyOrgCostLimitUsd,
+      dailyOrgRequestLimit: AI_LIMITS.dailyOrgRequestLimit,
     },
   ) {}
 
   async checkLimits(orgId: string, userId: string): Promise<DailyUsageSummary> {
     const summary = await this.repo.getDailySummary(orgId, userId);
+    if (this.limits.dailyOrgRequestLimit !== undefined && summary.requestCount >= this.limits.dailyOrgRequestLimit) {
+      throw new AiQuotaExceededError('Organization daily AI request limit reached');
+    }
     if (summary.orgTokens >= this.limits.dailyOrgTokenLimit) {
       throw new AiQuotaExceededError('Organization daily AI token limit reached');
     }

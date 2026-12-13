@@ -323,7 +323,7 @@ export class CrmService {
   }
 
   // Notifications (strictly scoped to caller's verified UID)
-  listMyNotifications(ctx: TenantContext, query?: PaginationQuery) {
+  listMyNotifications(ctx: TenantContext, query?: PaginationQuery & { unreadOnly?: boolean }) {
     return this.repos.notifications.listForUser(ctx.orgId, ctx.actorUid, query);
   }
 

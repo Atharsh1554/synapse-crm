@@ -116,7 +116,9 @@ const specializedAgents = {
 
 const registry = new ProviderRegistry();
 registry.register(new GeminiProvider(env.geminiApiKey));
-registry.register(new OpenAiProvider(env.openaiApiKey));
+if (process.env.FREE_TIER_MODE !== 'true') {
+  registry.register(new OpenAiProvider(env.openaiApiKey));
+}
 
 const automationService = new AutomationService(
   agentLogRepo,

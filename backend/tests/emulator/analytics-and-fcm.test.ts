@@ -172,6 +172,20 @@ describe('Phase 12 Analytics, Daily Briefings, Notifications & FCM (emulators)',
     const markAll = await request(app).post('/api/notifications/read-all').set(hdr(empTok)).expect(200);
     expect(markAll.body.data.updatedCount).toBe(1);
 
+    // Verify notification listing with and without unreadOnly filter
+    await notificationsRepo.create(orgA, 'system', {
+      userId: empUid,
+      type: 'task_assigned',
+      title: 'Unread Task',
+      body: 'Check task',
+      dedupeKey: 'dedupe-key-unread',
+    });
+    const allNotifs = await request(app).get('/api/notifications').set(hdr(empTok)).expect(200);
+    expect(allNotifs.body.data.items.length).toBeGreaterThanOrEqual(2);
+    const unreadNotifs = await request(app).get('/api/notifications?unreadOnly=true').set(hdr(empTok)).expect(200);
+    expect(unreadNotifs.body.data.items.every((n: { read: boolean }) => n.read === false)).toBe(true);
+    expect(unreadNotifs.body.data.items.length).toBe(1);
+
     // FCM token registration, invalid token cleanup, and preference opt-out
     await request(app).post('/api/notifications/fcm-tokens').set(hdr(empTok)).send({
       token: 'valid-fcm-device-token-0001',

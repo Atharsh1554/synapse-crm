@@ -143,6 +143,14 @@ export class ModelRouter {
       }
     }
 
+    if (lastError instanceof ProviderError && lastError.options.statusCode === 429) {
+      throw new HttpError(
+        429,
+        'AI provider rate limit or free-tier quota exceeded. Please wait a moment and try again.',
+        'ai_quota_exceeded',
+      );
+    }
+
     throw lastError instanceof Error
       ? new AiServiceUnavailableError(`All AI providers failed: ${redactSensitiveText(lastError.message)}`)
       : new AiServiceUnavailableError();

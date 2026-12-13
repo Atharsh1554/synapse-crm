@@ -13,11 +13,17 @@ export interface TaskRouteSpec {
   fallback: { provider: AiProviderName; model: string } | null;
 }
 
-const geminiDefault = process.env.AI_PRIMARY_GEMINI_MODEL || 'gemini-2.5-flash';
+const geminiDefault = process.env.AI_PRIMARY_GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const geminiBiFallback = process.env.FREE_TIER_MODE === 'true' ? geminiDefault : 'gemini-2.5-pro';
 const openaiDefault = process.env.AI_PRIMARY_OPENAI_MODEL || 'gpt-4o-mini';
 
 export const MODEL_CATALOG: Record<string, ModelSpec> = {
+  'gemini-3.5-flash-lite': {
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite',
+    inputPricePer1MUsd: 0.0,
+    outputPricePer1MUsd: 0.0,
+  },
   'gemini-2.5-flash': {
     provider: 'gemini',
     model: 'gemini-2.5-flash',

@@ -4,7 +4,7 @@
     "backend": {
       "root": "backend",
       "framework": "express",
-      "entrypoint": "dist/vercel.cjs",
+      "entrypoint": "vercel-entry.cjs",
       "installCommand": "npm install --include=dev",
       "buildCommand": "npm run build:vercel"
     },
